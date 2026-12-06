@@ -91,8 +91,8 @@ code,pre{white-space:pre-wrap;word-break:break-word}
 </div>
 
 <div class="panel">
-<label for="mdl">AI 모델 (결과가 흐리면 바꿔보세요)</label><select id="mdl" style="margin-bottom:10px"><option value="flux">flux – 균형형</option><option value="zimage">zimage – 사실적 인물</option><option value="turbo">turbo – 빠름</option></select><button class="go" id="gen">실사 이미지 생성</button>
-<div class="result" id="res">버튼을 누르면 무료 AI(Pollinations)가 이미지를 만듭니다. 10~30초 걸릴 수 있어요.</div>
+<label for="mdl">AI 모델</label><select id="mdl" style="margin-bottom:10px"><option value="klein-9b">FLUX.2 klein 9B – 기본</option><option value="klein-4b">FLUX.2 klein 4B – 빠름</option><option value="dev">FLUX.2 dev – 최고 품질(한도 빨리 소모)</option></select><button class="go" id="gen">실사 이미지 생성</button>
+<div class="result" id="res">버튼을 누르면 무료 AI(FLUX.2)가 이미지를 만듭니다. 하루 무료 한도를 넘으면 자동으로 중단돼요.</div>
 <div style="display:flex;gap:8px;margin-top:8px"><button id="re" style="flex:1">다른 결과</button><button id="dl" style="flex:1">저장</button></div>
 <details><summary>생성에 사용된 프롬프트</summary><pre id="pr"></pre></details>
 </div>
@@ -211,22 +211,26 @@ function prompt(){
  return `RAW photo, full-body portrait of a ${v.age}-year-old ${ageWord(v.age)} ${v.nat} ${v.sex} (${v.eth}), ${v.h} cm tall, ${fat} figure, ${v.bt}, ${mus}, ${toneWord(skinHex)} skin tone with natural texture and visible pores, ${hairWord(hairHex)} ${v.hs} hair, ${v.fs}, calm natural expression, sharp detailed eyes. Wearing ${outfit}. Standing upright, arms relaxed at sides, facing camera, head to toe in frame. Plain light gray studio backdrop, soft diffused key light, shot on Canon EOS R5, 85mm f/2.8, ultra detailed, sharp focus, photorealistic, fully clothed, adult`;
 }
 let seed=Math.floor(Math.random()*1e6);
-function gen(reroll){
+/* Cloudflare Worker 주소를 여기에 입력하세요 */
+const WORKER_URL='https://wispy-shadow-63f5.namjh712.workers.dev';
+const utcDay=()=>new Date().toISOString().slice(0,10);
+const quotaHit=()=>{try{return localStorage.getItem('quotaDay')===utcDay()}catch(e){return false}};
+function lock(){$('gen').disabled=$('re').disabled=true;$('res').textContent='오늘의 무료 생성 한도를 모두 사용했어요. 한국시간 오전 9시 이후에 다시 이용할 수 있습니다.'}
+async function gen(reroll){
+ if(quotaHit()){lock();return}
+ if(!/^https:\/\//.test(WORKER_URL)||WORKER_URL.includes('여기에')){$('res').textContent='script 상단의 WORKER_URL에 Cloudflare Worker 주소를 입력해 주세요.';return}
  if(reroll)seed=Math.floor(Math.random()*1e6);
- const p=prompt(); $('pr').textContent=p;
- const first=$('mdl').value, order=[first,...['flux','zimage','turbo'].filter(x=>x!==first)];
- const res=$('res'); let i=0;
- const next=()=>{
-  if(i>=order.length){res.textContent='생성에 실패했습니다. 잠시 후 다시 시도해 주세요.';return}
-  const m=order[i++]; res.textContent=`이미지를 만드는 중… (${m})`;
-  const url=`https://image.pollinations.ai/prompt/${encodeURIComponent(p)}?width=832&height=1248&nologo=true&model=${m}&seed=${seed}&negative_prompt=${encodeURIComponent(NEG)}`;
-  const img=new Image(); img.alt='생성된 캐릭터'; let done=false;
-  const t=setTimeout(()=>{if(!done){done=true;next()}},70000);
-  img.onload=()=>{if(done)return;done=true;clearTimeout(t);res.innerHTML='';res.append(img)};
-  img.onerror=()=>{if(done)return;done=true;clearTimeout(t);next()};
-  img.src=url;
- };
- next();
+ const p=prompt();$('pr').textContent=p;
+ const res=$('res');res.textContent='이미지를 만드는 중… (10~30초)';
+ $('gen').disabled=$('re').disabled=true;
+ try{
+  const r=await fetch(WORKER_URL,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({prompt:p,seed,model:$('mdl').value,width:832,height:1216})});
+  const d=await r.json().catch(()=>({}));
+  if(r.status===429||d.error==='quota'){try{localStorage.setItem('quotaDay',utcDay())}catch(e){}lock();return}
+  if(!r.ok||!d.image){res.textContent='생성에 실패했습니다. 잠시 후 다시 시도해 주세요.';return}
+  const img=new Image();img.alt='생성된 캐릭터';img.src='data:image/jpeg;base64,'+d.image;res.innerHTML='';res.append(img);
+ }catch(e){res.textContent='서버에 연결하지 못했습니다. 주소를 확인해 주세요.'}
+ finally{if(!quotaHit()){$('gen').disabled=$('re').disabled=false}}
 }
 $('gen').onclick=()=>gen(false);
 $('re').onclick=()=>gen(true);
@@ -322,7 +326,7 @@ function update3D(P){
    예) window.currentOutfit = 'a navy slim-fit wool coat over a white shirt and gray trousers';
 */
 async function fetchOutfits(){ /* TODO: fetch('https://브랜드-API/products') */ }
-init3D();draw();
+init3D();draw();if(quotaHit())lock();
 </script>
 </body>
 </html>
