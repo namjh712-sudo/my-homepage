@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>바디랩 – 캐릭터 체형 스튜디오</title>
+<style>
+:root{--bg:#e8edf0;--panel:#f7f9fa;--ink:#14232e;--mute:#5b6b76;--line:#c9d3d9;--acc:#1b6b73;--accink:#fff}
+@media (prefers-color-scheme:dark){:root{--bg:#10181d;--panel:#18232a;--ink:#e6eef2;--mute:#93a4ae;--line:#2c3b44;--acc:#4fb3bd;--accink:#0b1418}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 "Pretendard","Noto Sans KR",system-ui,sans-serif}
+header{padding:20px 16px 6px;max-width:980px;margin:auto}
+h1{margin:0;font-size:22px;letter-spacing:-.02em}
+header p{margin:4px 0 0;color:var(--mute);font-size:13px}
+main{max-width:980px;margin:auto;padding:12px 16px 40px;display:grid;gap:16px;grid-template-columns:1fr}
+@media(min-width:820px){main{grid-template-columns:340px 1fr}}
+.stage{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px;position:sticky;top:0;align-self:start}
+#fig{width:100%;max-height:62vh;display:block}
+.tabs{display:flex;gap:6px;margin-bottom:8px}
+.tabs button{flex:1}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px}
+.panel h2{font-size:14px;margin:0 0 10px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+label{display:block;font-size:12px;color:var(--mute)}
+select,input[type=range]{width:100%}
+select{margin-top:3px;padding:8px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink);font:inherit}
+.full{grid-column:1/-1}
+output{color:var(--ink);font-weight:600}
+.sw{display:flex;gap:8px;margin-top:6px}
+.sw button{width:34px;height:34px;border-radius:50%;border:2px solid transparent;padding:0}
+.sw button[aria-pressed=true]{border-color:var(--ink);outline:2px solid var(--panel);outline-offset:-5px}
+button{font:inherit;border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:6px;padding:9px 12px;cursor:pointer}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.go{background:var(--acc);color:var(--accink);border-color:var(--acc);font-weight:700;width:100%;padding:13px}
+.result{margin-top:12px;min-height:120px;display:grid;place-items:center;border:1px dashed var(--line);border-radius:8px;overflow:hidden;color:var(--mute);font-size:13px;text-align:center;padding:8px}
+.result img{width:100%;display:block;border-radius:6px}
+.note{font-size:12px;color:var(--mute);margin-top:8px}
+details{margin-top:10px;font-size:12px;color:var(--mute)}
+code,pre{white-space:pre-wrap;word-break:break-word}
+.slot{border:1px dashed var(--line);border-radius:8px;padding:10px;font-size:12px;color:var(--mute)}
+</style>
+</head>
+<body>
+<header>
+<h1>바디랩 – 캐릭터 체형 스튜디오</h1>
+<p>체형 값을 고르면 실시간 마네킹 미리보기가 바뀌고, 무료 AI로 실사 이미지를 만듭니다. 만 18세 이상 성인 캐릭터만 지원합니다.</p>
+</header>
+<main>
+<section class="stage" aria-label="미리보기">
+<svg id="fig" viewBox="0 0 200 420" role="img" aria-label="캐릭터 미리보기"></svg>
+<p class="note" id="stat"></p>
+</section>
+
+<section style="display:grid;gap:16px">
+<div class="panel">
+<h2>기본 정보</h2>
+<div class="grid">
+<div><label for="nat">국적</label><select id="nat"></select></div>
+<div><label for="eth">인종</label><select id="eth"></select></div>
+<div><label for="sex">성별</label><select id="sex"></select></div>
+<div><label for="age">나이 <output id="ageO"></output>세</label><input id="age" type="range" min="18" max="80" value="28"></div>
+</div>
+</div>
+
+<div class="panel">
+<h2>체형</h2>
+<div class="grid">
+<div><label for="h">키 <output id="hO"></output>cm</label><input id="h" type="range" min="140" max="205" value="172"></div>
+<div><label for="w">몸무게 <output id="wO"></output>kg</label><input id="w" type="range" min="38" max="140" value="66"></div>
+<div><label for="mus">근육량 <output id="musO"></output>%</label><input id="mus" type="range" min="0" max="100" value="35"></div>
+<div><label for="bt">체형</label><select id="bt"></select></div>
+</div>
+</div>
+
+<div class="panel">
+<h2>외형</h2>
+<div class="grid">
+<div class="full"><label>피부색</label><div class="sw" id="skin"></div></div>
+<div><label for="hs">헤어 스타일</label><select id="hs"></select></div>
+<div><label for="hc">헤어 색</label><select id="hc"></select></div>
+<div class="full"><label for="fs">얼굴 스타일</label><select id="fs"></select></div>
+</div>
+</div>
+
+<div class="panel">
+<h2>의상</h2>
+<div class="slot" id="outfitSlot">현재: 기본 속옷형 베이스 웨어(민무늬 탱크톱·숏팬츠). 브랜드 API 연동 시 이 영역에 상품 목록이 표시됩니다.</div>
+</div>
+
+<div class="panel">
+<button class="go" id="gen">실사 이미지 생성</button>
+<div class="result" id="res">버튼을 누르면 무료 AI(Pollinations)가 이미지를 만듭니다. 10~30초 걸릴 수 있어요.</div>
+<div style="display:flex;gap:8px;margin-top:8px"><button id="re" style="flex:1">다른 결과</button><button id="dl" style="flex:1">저장</button></div>
+<details><summary>생성에 사용된 프롬프트</summary><pre id="pr"></pre></details>
+</div>
+</section>
+</main>
+
+<script>
+const $=id=>document.getElementById(id);
+const opt=(el,arr)=>{el.innerHTML=arr.map(([v,t])=>`<option value="${v}">${t}</option>`).join('')};
+opt($('nat'),[['Korean','대한민국'],['Japanese','일본'],['Chinese','중국'],['American','미국'],['Brazilian','브라질'],['French','프랑스'],['German','독일'],['Indian','인도'],['Nigerian','나이지리아'],['Mexican','멕시코'],['Russian','러시아'],['Thai','태국'],['Egyptian','이집트'],['Australian','호주']]);
+opt($('eth'),[['East Asian','동아시아계'],['Southeast Asian','동남아시아계'],['South Asian','남아시아계'],['White / Caucasian','백인'],['Black / African','흑인'],['Hispanic / Latino','히스패닉'],['Middle Eastern','중동계'],['Mixed race','혼혈']]);
+opt($('sex'),[['woman','여성'],['man','남성'],['androgynous person','중성적']]);
+opt($('bt'),[['average build','보통'],['slim, ectomorph','마른'],['athletic build','탄탄한 운동형'],['broad inverted-triangle build','역삼각형'],['pear-shaped build','서양배형'],['hourglass build','모래시계형'],['stocky, endomorph','통통한']]);
+opt($('hs'),[['short','숏컷'],['medium','중간 길이'],['long','롱헤어'],['bob','단발'],['curly','곱슬'],['ponytail','포니테일'],['bald','삭발']]);
+opt($('hc'),[['black','검정'],['dark brown','진갈색'],['light brown','밝은 갈색'],['blonde','금발'],['red','적갈색'],['gray','회색']]);
+opt($('fs'),[['oval face, soft features','타원형·부드러운'],['round face, soft cheeks','둥근'],['slender face, defined cheekbones','갸름한'],['square jaw, strong features','각진 턱'],['heart-shaped face','하트형'],['sharp, distinct features','또렷한 이목구비']]);
+$('hs').value='medium';
+
+const SKINS=[['#f6d9c4','very fair'],['#eac09b','light'],['#d39b6b','medium tan'],['#b97a4b','olive-brown'],['#8a5733','brown'],['#5a3822','deep dark brown']];
+let skin=1;
+SKINS.forEach((s,i)=>{const b=document.createElement('button');b.style.background=s[0];b.setAttribute('aria-label',s[1]);b.setAttribute('aria-pressed',i==skin);b.onclick=()=>{skin=i;[...$('skin').children].forEach((x,j)=>x.setAttribute('aria-pressed',j==i));draw()};$('skin').append(b)});
+const HAIR={black:'#1b1816','dark brown':'#3a2517','light brown':'#7b5636',blonde:'#d9b86a',red:'#9a3d22',gray:'#9aa0a4'};
+
+const V=()=>({nat:$('nat').value,eth:$('eth').value,sex:$('sex').value,age:+$('age').value,h:+$('h').value,w:+$('w').value,mus:+$('mus').value,bt:$('bt').value,hs:$('hs').value,hc:$('hc').value,fs:$('fs').value});
+const cl=(x,a,b)=>Math.max(a,Math.min(b,x));
+
+function draw(){
+ const v=V();
+ ['age','h','w','mus'].forEach(k=>$(k+'O').textContent=v[k]);
+ const bmi=v.w/Math.pow(v.h/100,2), f=cl((bmi-17)/14,0,1.3), m=v.mus/100;
+ const male=v.sex=='man'?1:v.sex=='woman'?0:.5;
+ const H=v.h*1.85, top=410-H, r=H/15, sk=SKINS[skin][0];
+ let wm=.78+f*.62; // girth multiplier
+ if(/pear|hourglass/.test(v.bt)) var hipB=1.14; else hipB=1;
+ if(/inverted/.test(v.bt)) var shB=1.12; else shB=1;
+ if(/slim/.test(v.bt)) wm*=.9; if(/stocky/.test(v.bt)) wm*=1.1;
+ const sw=H*(.105+.02*male+.025*m)*shB*(.9+f*.2);
+ const ww=H*(.082+.012*male)*wm*(1-.06*(1-male)*(/hourglass/.test(v.bt)?1.5:1))*(1+.05*m);
+ const hw=H*(.095+.012*(1-male))*wm*hipB;
+ const ys=top+r*2+H*.035, yw=ys+H*.2, yh=ys+H*.29, yc=ys+H*.42, ya=410;
+ const armW=H*.032*(.8+f*.5+m*.5), legW=H*.058*(.8+f*.5+m*.35);
+ const face={'round':[r*1.02,r*.98],'slender':[r*.88,r*1.06],'square':[r*.98,r*1.0],'heart':[r*.92,r*1.04]};
+ const fk=Object.keys(face).find(k=>v.fs.includes(k))||'x', [rx,ry]=face[fk]||[r*.95,r*1.02];
+ const hc=HAIR[v.hc], cx=100, hy=top+ry;
+ let hair='';
+ const hs=v.hs;
+ if(hs!='bald'){
+  hair+=`<path d="M${cx-rx-2} ${hy} Q${cx-rx} ${hy-ry*1.35} ${cx} ${hy-ry*1.3} Q${cx+rx} ${hy-ry*1.35} ${cx+rx+2} ${hy} Q${cx} ${hy-ry*.55} ${cx-rx-2} ${hy}Z" fill="${hc}"/>`;
+  if(hs=='long')hair+=`<path d="M${cx-rx-2} ${hy-2} L${cx-rx-5} ${hy+ry*3.4} L${cx-rx+4} ${hy+ry*3.4} L${cx-rx+3} ${hy}Z M${cx+rx+2} ${hy-2} L${cx+rx+5} ${hy+ry*3.4} L${cx+rx-4} ${hy+ry*3.4} L${cx+rx-3} ${hy}Z" fill="${hc}"/>`;
+  if(hs=='medium')hair+=`<rect x="${cx-rx-3}" y="${hy-3}" width="6" height="${ry*1.9}" rx="3" fill="${hc}"/><rect x="${cx+rx-3}" y="${hy-3}" width="6" height="${ry*1.9}" rx="3" fill="${hc}"/>`;
+  if(hs=='bob')hair+=`<rect x="${cx-rx-4}" y="${hy-3}" width="8" height="${ry*1.5}" rx="4" fill="${hc}"/><rect x="${cx+rx-4}" y="${hy-3}" width="8" height="${ry*1.5}" rx="4" fill="${hc}"/>`;
+  if(hs=='curly')hair+=[-1,-.5,0,.5,1].map(t=>`<circle cx="${cx+t*rx*1.1}" cy="${hy-ry*(1.0-Math.abs(t)*.3)}" r="${rx*.38}" fill="${hc}"/>`).join('');
+  if(hs=='ponytail')hair+=`<path d="M${cx+rx*.8} ${hy-ry*.9} Q${cx+rx*2.2} ${hy} ${cx+rx*1.3} ${hy+ry*2.8}" stroke="${hc}" stroke-width="7" fill="none" stroke-linecap="round"/>`;
+ }
+ const L=(x1,y1,x2,y2,w,c)=>`<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${c}" stroke-width="${w}" stroke-linecap="round"/>`;
+ const torso=`M${cx-sw} ${ys} Q${cx} ${ys-4} ${cx+sw} ${ys} C${cx+sw*.96} ${ys+H*.1} ${cx+ww} ${yw-H*.04} ${cx+ww} ${yw} C${cx+ww} ${yw+H*.04} ${cx+hw} ${yh-H*.03} ${cx+hw} ${yh} L${cx+hw*.9} ${yc} L${cx-hw*.9} ${yc} L${cx-hw} ${yh} C${cx-hw} ${yh-H*.03} ${cx-ww} ${yw+H*.04} ${cx-ww} ${yw} C${cx-ww} ${yw-H*.04} ${cx-sw*.96} ${ys+H*.1} ${cx-sw} ${ys}Z`;
+ const tank='#33434d', shorts='#21303a';
+ const lx=hw*.5, ax=sw+armW*.35;
+ const svg=`
+ <ellipse cx="100" cy="412" rx="${hw*1.5}" ry="4" fill="#000" opacity=".12"/>
+ ${L(cx-lx,yh,cx-lx*.85,ya-6,legW,sk)}${L(cx+lx,yh,cx+lx*.85,ya-6,legW,sk)}
+ ${L(cx-ax,ys+6,cx-ax-H*.02,ys+H*.3,armW,sk)}${L(cx+ax,ys+6,cx+ax+H*.02,ys+H*.3,armW,sk)}
+ <rect x="${cx-r*.4}" y="${top+ry*1.6}" width="${r*.8}" height="${r*1.2}" fill="${sk}"/>
+ <path d="${torso}" fill="${sk}"/>
+ <clipPath id="c"><path d="${torso}"/></clipPath>
+ <g clip-path="url(#c)"><rect x="0" y="${ys-6}" width="200" height="${yw-ys+H*.04}" fill="${tank}"/><rect x="0" y="${yh-H*.02}" width="200" height="${H*.2}" fill="${shorts}"/></g>
+ ${L(cx-lx,yh,cx-lx*.95,yc+H*.12,legW+3,shorts)}${L(cx+lx,yh,cx+lx*.95,yc+H*.12,legW+3,shorts)}
+ <ellipse cx="${cx}" cy="${hy}" rx="${rx}" ry="${ry}" fill="${sk}"/>
+ ${hair}
+ <circle cx="${cx-rx*.4}" cy="${hy+ry*.05}" r="1.6" fill="#222"/><circle cx="${cx+rx*.4}" cy="${hy+ry*.05}" r="1.6" fill="#222"/>
+ <path d="M${cx-rx*.25} ${hy+ry*.5} Q${cx} ${hy+ry*.62} ${cx+rx*.25} ${hy+ry*.5}" stroke="#7a3f3a" stroke-width="1.4" fill="none" stroke-linecap="round"/>`;
+ $('fig').innerHTML=svg;
+ $('stat').textContent=`BMI ${bmi.toFixed(1)} · ${v.h}cm / ${v.w}kg · 미리보기는 비율 참고용 마네킹입니다.`;
+}
+
+function ageWord(a){return a<26?'young adult':a<40?'adult':a<55?'middle-aged adult':'senior adult'}
+function prompt(){
+ const v=V();
+ const bmi=v.w/Math.pow(v.h/100,2);
+ const fat=bmi<18.5?'lean':bmi<25?'normal weight':bmi<30?'slightly heavy':'plus-size';
+ const mus=v.mus<25?'soft, low muscle definition':v.mus<60?'moderate muscle tone':'highly muscular, defined muscles';
+ const outfit=window.currentOutfit||'plain fitted charcoal tank top and dark athletic shorts';
+ return `Full-body studio photograph of a ${v.age}-year-old ${ageWord(v.age)} ${v.nat} ${v.sex}, ${v.eth} ethnicity, ${v.h} cm tall, ${v.w} kg, ${fat}, ${v.bt}, ${mus}, ${SKINS[skin][1]} skin tone, ${v.hc} ${v.hs} hair, ${v.fs}. Wearing ${outfit}. Standing straight, neutral pose, facing camera, plain light gray background, soft even lighting, 85mm lens, photorealistic, natural skin texture, sharp focus, fully clothed, adult`;
+}
+let seed=Math.floor(Math.random()*1e6);
+function gen(reroll){
+ if(reroll)seed=Math.floor(Math.random()*1e6);
+ const p=prompt(); $('pr').textContent=p;
+ const url=`https://image.pollinations.ai/prompt/${encodeURIComponent(p)}?width=768&height=1152&nologo=true&model=flux&seed=${seed}`;
+ const res=$('res'); res.textContent='이미지를 만드는 중…';
+ const img=new Image(); img.alt='생성된 캐릭터';
+ img.onload=()=>{res.innerHTML='';res.append(img)};
+ img.onerror=()=>{res.textContent='생성에 실패했습니다. 잠시 후 다시 시도해 주세요.'};
+ img.crossOrigin='anonymous'; img.src=url;
+}
+$('gen').onclick=()=>gen(false);
+$('re').onclick=()=>gen(true);
+$('dl').onclick=()=>{const i=$('res').querySelector('img');if(!i)return;const a=document.createElement('a');a.href=i.src;a.target='_blank';a.download='character.jpg';a.click()};
+document.querySelectorAll('select,input[type=range]').forEach(e=>e.addEventListener('input',draw));
+
+/* ===== 의류 브랜드 API 연동 지점 =====
+   1) fetchOutfits()에서 브랜드 API를 호출해 상품 목록을 받아 렌더링
+   2) 사용자가 상품을 고르면 window.currentOutfit에 영문 설명을 넣으면 프롬프트에 반영됨
+   예) window.currentOutfit = 'a navy slim-fit wool coat over a white shirt and gray trousers';
+*/
+async function fetchOutfits(){ /* TODO: fetch('https://브랜드-API/products') */ }
+draw();
+</script>
+</body>
+</html>
