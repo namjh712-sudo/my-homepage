@@ -26,7 +26,8 @@ select,input[type=range]{width:100%}
 select{margin-top:3px;padding:8px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink);font:inherit}
 .full{grid-column:1/-1}
 output{color:var(--ink);font-weight:600}
-.sw{display:flex;gap:8px;margin-top:6px}
+.sw{display:flex;gap:8px;margin-top:6px;flex-wrap:wrap;align-items:center}
+.cp{width:48px;height:34px;padding:2px;border:1px solid var(--line);border-radius:6px;background:var(--bg);cursor:pointer}
 .sw button{width:34px;height:34px;border-radius:50%;border:2px solid transparent;padding:0}
 .sw button[aria-pressed=true]{border-color:var(--ink);outline:2px solid var(--panel);outline-offset:-5px}
 button{font:inherit;border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:6px;padding:9px 12px;cursor:pointer}
@@ -47,7 +48,9 @@ code,pre{white-space:pre-wrap;word-break:break-word}
 </header>
 <main>
 <section class="stage" aria-label="미리보기">
+<div id="view3d" style="display:none;width:100%;aspect-ratio:200/330;max-height:62vh;touch-action:none;cursor:grab"></div>
 <svg id="fig" viewBox="0 0 200 420" role="img" aria-label="캐릭터 미리보기"></svg>
+<div class="tabs" id="vbtn" style="margin:8px 0 0;display:none"><button data-a="0">정면</button><button data-a="1.5708">측면</button><button data-a="3.1416">후면</button><button data-z="-.12">＋</button><button data-z=".12">－</button></div>
 <p class="note" id="stat"></p>
 </section>
 
@@ -75,10 +78,10 @@ code,pre{white-space:pre-wrap;word-break:break-word}
 <div class="panel">
 <h2>외형</h2>
 <div class="grid">
-<div class="full"><label>피부색</label><div class="sw" id="skin"></div></div>
+<div class="full"><label>피부색 (프리셋 선택 또는 오른쪽 팔레트로 직접 고르기)</label><div class="sw" id="skin"></div></div>
+<div class="full"><label>헤어 색 (프리셋 선택 또는 오른쪽 팔레트로 직접 고르기)</label><div class="sw" id="hair"></div></div>
 <div><label for="hs">헤어 스타일</label><select id="hs"></select></div>
-<div><label for="hc">헤어 색</label><select id="hc"></select></div>
-<div class="full"><label for="fs">얼굴 스타일</label><select id="fs"></select></div>
+<div><label for="fs">얼굴 스타일</label><select id="fs"></select></div>
 </div>
 </div>
 
@@ -88,7 +91,7 @@ code,pre{white-space:pre-wrap;word-break:break-word}
 </div>
 
 <div class="panel">
-<button class="go" id="gen">실사 이미지 생성</button>
+<label for="mdl">AI 모델 (결과가 흐리면 바꿔보세요)</label><select id="mdl" style="margin-bottom:10px"><option value="flux">flux – 균형형</option><option value="zimage">zimage – 사실적 인물</option><option value="turbo">turbo – 빠름</option></select><button class="go" id="gen">실사 이미지 생성</button>
 <div class="result" id="res">버튼을 누르면 무료 AI(Pollinations)가 이미지를 만듭니다. 10~30초 걸릴 수 있어요.</div>
 <div style="display:flex;gap:8px;margin-top:8px"><button id="re" style="flex:1">다른 결과</button><button id="dl" style="flex:1">저장</button></div>
 <details><summary>생성에 사용된 프롬프트</summary><pre id="pr"></pre></details>
@@ -96,6 +99,7 @@ code,pre{white-space:pre-wrap;word-break:break-word}
 </section>
 </main>
 
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>
 const $=id=>document.getElementById(id);
 const opt=(el,arr)=>{el.innerHTML=arr.map(([v,t])=>`<option value="${v}">${t}</option>`).join('')};
@@ -104,16 +108,33 @@ opt($('eth'),[['East Asian','동아시아계'],['Southeast Asian','동남아시�
 opt($('sex'),[['woman','여성'],['man','남성'],['androgynous person','중성적']]);
 opt($('bt'),[['average build','보통'],['slim, ectomorph','마른'],['athletic build','탄탄한 운동형'],['broad inverted-triangle build','역삼각형'],['pear-shaped build','서양배형'],['hourglass build','모래시계형'],['stocky, endomorph','통통한']]);
 opt($('hs'),[['short','숏컷'],['medium','중간 길이'],['long','롱헤어'],['bob','단발'],['curly','곱슬'],['ponytail','포니테일'],['bald','삭발']]);
-opt($('hc'),[['black','검정'],['dark brown','진갈색'],['light brown','밝은 갈색'],['blonde','금발'],['red','적갈색'],['gray','회색']]);
 opt($('fs'),[['oval face, soft features','타원형·부드러운'],['round face, soft cheeks','둥근'],['slender face, defined cheekbones','갸름한'],['square jaw, strong features','각진 턱'],['heart-shaped face','하트형'],['sharp, distinct features','또렷한 이목구비']]);
 $('hs').value='medium';
 
-const SKINS=[['#f6d9c4','very fair'],['#eac09b','light'],['#d39b6b','medium tan'],['#b97a4b','olive-brown'],['#8a5733','brown'],['#5a3822','deep dark brown']];
-let skin=1;
-SKINS.forEach((s,i)=>{const b=document.createElement('button');b.style.background=s[0];b.setAttribute('aria-label',s[1]);b.setAttribute('aria-pressed',i==skin);b.onclick=()=>{skin=i;[...$('skin').children].forEach((x,j)=>x.setAttribute('aria-pressed',j==i));draw()};$('skin').append(b)});
-const HAIR={black:'#1b1816','dark brown':'#3a2517','light brown':'#7b5636',blonde:'#d9b86a',red:'#9a3d22',gray:'#9aa0a4'};
+const SKINS=['#f6d9c4','#eac09b','#d39b6b','#b97a4b','#8a5733','#5a3822'];
+const HAIRS=['#1b1816','#3a2517','#7b5636','#d9b86a','#9a3d22','#9aa0a4'];
+let skinHex=SKINS[1], hairHex=HAIRS[0];
+function palette(id,list,get,set,label){
+ const box=$(id);
+ const mark=()=>box.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.c===get()));
+ const pick=document.createElement('input');pick.type='color';pick.value=get();pick.className='cp';pick.setAttribute('aria-label',label+' 직접 선택');
+ list.forEach(c=>{const b=document.createElement('button');b.style.background=c;b.dataset.c=c;b.setAttribute('aria-label',label+' '+c);b.onclick=()=>{set(c);pick.value=c;mark();draw()};box.append(b)});
+ pick.oninput=()=>{set(pick.value);mark();draw()};
+ box.append(pick);mark();
+}
+palette('skin',SKINS,()=>skinHex,c=>skinHex=c,'피부색');
+palette('hair',HAIRS,()=>hairHex,c=>hairHex=c,'헤어 색');
+function lum(h){const n=parseInt(h.slice(1),16);return (.299*(n>>16)+.587*(n>>8&255)+.114*(n&255))/255}
+function toneWord(h){const l=lum(h);return l>.8?'very fair':l>.68?'light':l>.55?'medium':l>.4?'tan to brown':l>.26?'dark brown':'deep dark brown'}
+function hairWord(h){const n=parseInt(h.slice(1),16),r=(n>>16)/255,g=(n>>8&255)/255,b=(n&255)/255,mx=Math.max(r,g,b),mn=Math.min(r,g,b),l=(mx+mn)/2,d=mx-mn;
+ if(l<.1)return 'jet black'; if(d<.08)return l>.8?'white':l>.45?'silver gray':'dark gray';
+ let hu=mx==r?((g-b)/d%6):mx==g?(b-r)/d+2:(r-g)/d+4;hu=(hu*60+360)%360;
+ if(hu<18||hu>=340)return hu>=340&&l>.6?'pink':'auburn red';
+ if(hu<45)return l<.28?'dark brown':l<.5?'brown':'light brown';
+ if(hu<65)return l>.6?'blonde':'golden brown';
+ if(hu<170)return 'green dyed'; if(hu<260)return 'blue dyed'; if(hu<340)return 'purple dyed'; return 'colored'}
 
-const V=()=>({nat:$('nat').value,eth:$('eth').value,sex:$('sex').value,age:+$('age').value,h:+$('h').value,w:+$('w').value,mus:+$('mus').value,bt:$('bt').value,hs:$('hs').value,hc:$('hc').value,fs:$('fs').value});
+const V=()=>({nat:$('nat').value,eth:$('eth').value,sex:$('sex').value,age:+$('age').value,h:+$('h').value,w:+$('w').value,mus:+$('mus').value,bt:$('bt').value,hs:$('hs').value,hc:hairHex,fs:$('fs').value});
 const cl=(x,a,b)=>Math.max(a,Math.min(b,x));
 
 function draw(){
@@ -121,7 +142,7 @@ function draw(){
  ['age','h','w','mus'].forEach(k=>$(k+'O').textContent=v[k]);
  const bmi=v.w/Math.pow(v.h/100,2), f=cl((bmi-17)/14,0,1.3), m=v.mus/100;
  const male=v.sex=='man'?1:v.sex=='woman'?0:.5;
- const H=v.h*1.85, top=410-H, r=H/15, sk=SKINS[skin][0];
+ const H=v.h*1.85, top=410-H, r=H/15, sk=skinHex;
  let wm=.78+f*.62; // girth multiplier
  if(/pear|hourglass/.test(v.bt)) var hipB=1.14; else hipB=1;
  if(/inverted/.test(v.bt)) var shB=1.12; else shB=1;
@@ -133,7 +154,7 @@ function draw(){
  const armW=H*.032*(.8+f*.5+m*.5), legW=H*.058*(.8+f*.5+m*.35);
  const face={'round':[r*1.02,r*.98],'slender':[r*.88,r*1.06],'square':[r*.98,r*1.0],'heart':[r*.92,r*1.04]};
  const fk=Object.keys(face).find(k=>v.fs.includes(k))||'x', [rx,ry]=face[fk]||[r*.95,r*1.02];
- const hc=HAIR[v.hc], cx=100, hy=top+ry;
+ const hc=hairHex, cx=100, hy=top+ry;
  let hair='';
  const hs=v.hs;
  if(hs!='bald'){
@@ -147,48 +168,153 @@ function draw(){
  const L=(x1,y1,x2,y2,w,c)=>`<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${c}" stroke-width="${w}" stroke-linecap="round"/>`;
  const torso=`M${cx-sw} ${ys} Q${cx} ${ys-4} ${cx+sw} ${ys} C${cx+sw*.96} ${ys+H*.1} ${cx+ww} ${yw-H*.04} ${cx+ww} ${yw} C${cx+ww} ${yw+H*.04} ${cx+hw} ${yh-H*.03} ${cx+hw} ${yh} L${cx+hw*.9} ${yc} L${cx-hw*.9} ${yc} L${cx-hw} ${yh} C${cx-hw} ${yh-H*.03} ${cx-ww} ${yw+H*.04} ${cx-ww} ${yw} C${cx-ww} ${yw-H*.04} ${cx-sw*.96} ${ys+H*.1} ${cx-sw} ${ys}Z`;
  const tank='#33434d', shorts='#21303a';
- const lx=hw*.5, ax=sw+armW*.35;
+ const shade=(hex,k)=>{const n=parseInt(hex.slice(1),16);return '#'+[n>>16,n>>8&255,n&255].map(x=>Math.round(cl(x*(1+k),0,255)).toString(16).padStart(2,'0')).join('')};
+ const lx=hw*.5, tw=Math.max(hw*.96,legW*1.2), kw=legW*.86, aw=legW*.6, yk=(yh+ya)/2+H*.02, hem=yh+H*.16;
+ const leg=s=>{const x=cx+s*lx;return `<path d="M${x-tw/2} ${yh-6} L${x+tw/2} ${yh-6} C${x+tw/2} ${yh+H*.12} ${x+kw/2+1} ${yk-H*.05} ${x+kw/2} ${yk} C${x+kw/2-1} ${yk+H*.1} ${x+aw/2+1} ${ya-H*.12} ${x+aw/2} ${ya-8} L${x-aw/2} ${ya-8} C${x-aw/2-1} ${ya-H*.12} ${x-kw/2+1} ${yk+H*.1} ${x-kw/2} ${yk} C${x-kw/2-1} ${yk-H*.05} ${x-tw/2} ${yh+H*.12} ${x-tw/2} ${yh-6}Z" fill="url(#g)"/><ellipse cx="${x+s*3}" cy="${ya-5}" rx="${aw*.9}" ry="5" fill="${shade(sk,-.12)}"/>`};
+ const arm=s=>{const x0=cx+s*(sw-armW*.1),x1=x0+s*H*.03,y1=ys+H*.3,A=armW*1.1,B=armW*.65;return `<path d="M${x0-A/2} ${ys} L${x0+A/2} ${ys} Q${x0+A/2+s*3} ${ys+H*.14} ${x1+B/2} ${y1} L${x1-B/2} ${y1} Q${x0-A/2+s*3} ${ys+H*.14} ${x0-A/2} ${ys}Z" fill="url(#g)"/><ellipse cx="${x1}" cy="${y1+5}" rx="${B*.62}" ry="${B*.95}" fill="${shade(sk,-.06)}"/>`};
+ const wb=(ww+hw)/2+1, ysh=yh-H*.03, ho=lx+tw/2+1.5;
  const svg=`
- <ellipse cx="100" cy="412" rx="${hw*1.5}" ry="4" fill="#000" opacity=".12"/>
- ${L(cx-lx,yh,cx-lx*.85,ya-6,legW,sk)}${L(cx+lx,yh,cx+lx*.85,ya-6,legW,sk)}
- ${L(cx-ax,ys+6,cx-ax-H*.02,ys+H*.3,armW,sk)}${L(cx+ax,ys+6,cx+ax+H*.02,ys+H*.3,armW,sk)}
- <rect x="${cx-r*.4}" y="${top+ry*1.6}" width="${r*.8}" height="${r*1.2}" fill="${sk}"/>
- <path d="${torso}" fill="${sk}"/>
+ <defs>
+  <linearGradient id="g" x1="0" x2="1"><stop offset="0" stop-color="${shade(sk,-.16)}"/><stop offset=".45" stop-color="${shade(sk,.05)}"/><stop offset="1" stop-color="${shade(sk,-.16)}"/></linearGradient>
+  <linearGradient id="gt" x1="0" x2="1"><stop offset="0" stop-color="#26343d"/><stop offset=".5" stop-color="#3b4d58"/><stop offset="1" stop-color="#26343d"/></linearGradient>
+  <linearGradient id="gs" x1="0" x2="1"><stop offset="0" stop-color="#18242c"/><stop offset=".5" stop-color="#2a3b46"/><stop offset="1" stop-color="#18242c"/></linearGradient>
+  <radialGradient id="gh" cx=".45" cy=".4" r=".7"><stop offset="0" stop-color="${shade(sk,.08)}"/><stop offset="1" stop-color="${shade(sk,-.1)}"/></radialGradient>
+ </defs>
+ <ellipse cx="100" cy="412" rx="${hw*1.6}" ry="4" fill="#000" opacity=".14"/>
+ ${leg(-1)}${leg(1)}${arm(-1)}${arm(1)}
+ <path d="M${cx-r*.42} ${top+ry*1.5} L${cx+r*.42} ${top+ry*1.5} L${cx+r*.5} ${ys+2} L${cx-r*.5} ${ys+2}Z" fill="${shade(sk,-.08)}"/>
+ <path d="${torso}" fill="url(#g)"/>
  <clipPath id="c"><path d="${torso}"/></clipPath>
- <g clip-path="url(#c)"><rect x="0" y="${ys-6}" width="200" height="${yw-ys+H*.04}" fill="${tank}"/><rect x="0" y="${yh-H*.02}" width="200" height="${H*.2}" fill="${shorts}"/></g>
- ${L(cx-lx,yh,cx-lx*.95,yc+H*.12,legW+3,shorts)}${L(cx+lx,yh,cx+lx*.95,yc+H*.12,legW+3,shorts)}
- <ellipse cx="${cx}" cy="${hy}" rx="${rx}" ry="${ry}" fill="${sk}"/>
+ <g clip-path="url(#c)"><rect x="0" y="${ys-6}" width="200" height="${yw-ys+H*.07+6}" fill="url(#gt)"/><ellipse cx="${cx}" cy="${ys-2}" rx="${sw*.4}" ry="${H*.045}" fill="${shade(sk,-.04)}"/></g>
+ <path d="M${cx-wb} ${ysh} L${cx+wb} ${ysh} L${cx+ho} ${hem} L${cx+1.5} ${hem} L${cx} ${yc-H*.02} L${cx-1.5} ${hem} L${cx-ho} ${hem}Z" fill="url(#gs)"/>
+ <rect x="${cx-wb}" y="${ysh}" width="${wb*2}" height="3" fill="#0f1a20" opacity=".6"/>
+ <ellipse cx="${cx-rx}" cy="${hy+ry*.15}" rx="2.4" ry="${ry*.2}" fill="${shade(sk,-.08)}"/><ellipse cx="${cx+rx}" cy="${hy+ry*.15}" rx="2.4" ry="${ry*.2}" fill="${shade(sk,-.08)}"/>
+ <ellipse cx="${cx}" cy="${hy}" rx="${rx}" ry="${ry}" fill="url(#gh)"/>
  ${hair}
- <circle cx="${cx-rx*.4}" cy="${hy+ry*.05}" r="1.6" fill="#222"/><circle cx="${cx+rx*.4}" cy="${hy+ry*.05}" r="1.6" fill="#222"/>
- <path d="M${cx-rx*.25} ${hy+ry*.5} Q${cx} ${hy+ry*.62} ${cx+rx*.25} ${hy+ry*.5}" stroke="#7a3f3a" stroke-width="1.4" fill="none" stroke-linecap="round"/>`;
+ <path d="M${cx-rx*.62} ${hy-ry*.12} Q${cx-rx*.4} ${hy-ry*.24} ${cx-rx*.18} ${hy-ry*.12} M${cx+rx*.18} ${hy-ry*.12} Q${cx+rx*.4} ${hy-ry*.24} ${cx+rx*.62} ${hy-ry*.12}" stroke="${shade(hc,.1)}" stroke-width="1.3" fill="none" stroke-linecap="round"/>
+ <ellipse cx="${cx-rx*.4}" cy="${hy+ry*.06}" rx="2.1" ry="1.5" fill="#1c1612"/><ellipse cx="${cx+rx*.4}" cy="${hy+ry*.06}" rx="2.1" ry="1.5" fill="#1c1612"/>
+ <path d="M${cx} ${hy+ry*.1} L${cx-1.5} ${hy+ry*.42} L${cx+1.5} ${hy+ry*.42}" stroke="${shade(sk,-.25)}" stroke-width="1" fill="none" stroke-linecap="round"/>
+ <path d="M${cx-rx*.26} ${hy+ry*.6} Q${cx} ${hy+ry*.72} ${cx+rx*.26} ${hy+ry*.6}" stroke="#9a5550" stroke-width="1.6" fill="none" stroke-linecap="round"/>`;
  $('fig').innerHTML=svg;
- $('stat').textContent=`BMI ${bmi.toFixed(1)} · ${v.h}cm / ${v.w}kg · 미리보기는 비율 참고용 마네킹입니다.`;
+ try{update3D({H,top,r,rx,ry,hy,sw,ww,hw,ys,yw,yh,yc,ya,yk,hem,lx,tw,kw,aw,armW,legW,sk,hc,hs,f,v})}catch(e){console.error(e);$('view3d').style.display='none';$('vbtn').style.display='none';$('fig').style.display='block';T3=null}
+ $('stat').textContent=`BMI ${bmi.toFixed(1)} · ${v.h}cm / ${v.w}kg · 드래그로 회전, ＋/－로 확대·축소. 비율 참고용 마네킹입니다.`;
 }
 
 function ageWord(a){return a<26?'young adult':a<40?'adult':a<55?'middle-aged adult':'senior adult'}
+const NEG='blurry, out of focus, low resolution, lowres, jpeg artifacts, deformed face, asymmetrical eyes, extra fingers, extra limbs, bad anatomy, cartoon, illustration, 3d render, doll, plastic skin, airbrushed, watermark, text, logo, cropped, nude, nsfw';
 function prompt(){
  const v=V();
  const bmi=v.w/Math.pow(v.h/100,2);
- const fat=bmi<18.5?'lean':bmi<25?'normal weight':bmi<30?'slightly heavy':'plus-size';
- const mus=v.mus<25?'soft, low muscle definition':v.mus<60?'moderate muscle tone':'highly muscular, defined muscles';
- const outfit=window.currentOutfit||'plain fitted charcoal tank top and dark athletic shorts';
- return `Full-body studio photograph of a ${v.age}-year-old ${ageWord(v.age)} ${v.nat} ${v.sex}, ${v.eth} ethnicity, ${v.h} cm tall, ${v.w} kg, ${fat}, ${v.bt}, ${mus}, ${SKINS[skin][1]} skin tone, ${v.hc} ${v.hs} hair, ${v.fs}. Wearing ${outfit}. Standing straight, neutral pose, facing camera, plain light gray background, soft even lighting, 85mm lens, photorealistic, natural skin texture, sharp focus, fully clothed, adult`;
+ const fat=bmi<18.5?'lean slim':bmi<25?'average weight':bmi<30?'slightly heavy':'plus-size curvy';
+ const mus=v.mus<25?'soft body with little muscle definition':v.mus<60?'moderately toned':'visibly muscular and athletic';
+ const outfit=window.currentOutfit||'a plain fitted charcoal tank top and dark athletic shorts';
+ return `RAW photo, full-body portrait of a ${v.age}-year-old ${ageWord(v.age)} ${v.nat} ${v.sex} (${v.eth}), ${v.h} cm tall, ${fat} figure, ${v.bt}, ${mus}, ${toneWord(skinHex)} skin tone with natural texture and visible pores, ${hairWord(hairHex)} ${v.hs} hair, ${v.fs}, calm natural expression, sharp detailed eyes. Wearing ${outfit}. Standing upright, arms relaxed at sides, facing camera, head to toe in frame. Plain light gray studio backdrop, soft diffused key light, shot on Canon EOS R5, 85mm f/2.8, ultra detailed, sharp focus, photorealistic, fully clothed, adult`;
 }
 let seed=Math.floor(Math.random()*1e6);
 function gen(reroll){
  if(reroll)seed=Math.floor(Math.random()*1e6);
  const p=prompt(); $('pr').textContent=p;
- const url=`https://image.pollinations.ai/prompt/${encodeURIComponent(p)}?width=768&height=1152&nologo=true&model=flux&seed=${seed}`;
- const res=$('res'); res.textContent='이미지를 만드는 중…';
- const img=new Image(); img.alt='생성된 캐릭터';
- img.onload=()=>{res.innerHTML='';res.append(img)};
- img.onerror=()=>{res.textContent='생성에 실패했습니다. 잠시 후 다시 시도해 주세요.'};
- img.crossOrigin='anonymous'; img.src=url;
+ const first=$('mdl').value, order=[first,...['flux','zimage','turbo'].filter(x=>x!==first)];
+ const res=$('res'); let i=0;
+ const next=()=>{
+  if(i>=order.length){res.textContent='생성에 실패했습니다. 잠시 후 다시 시도해 주세요.';return}
+  const m=order[i++]; res.textContent=`이미지를 만드는 중… (${m})`;
+  const url=`https://image.pollinations.ai/prompt/${encodeURIComponent(p)}?width=832&height=1248&nologo=true&model=${m}&seed=${seed}&negative_prompt=${encodeURIComponent(NEG)}`;
+  const img=new Image(); img.alt='생성된 캐릭터'; let done=false;
+  const t=setTimeout(()=>{if(!done){done=true;next()}},70000);
+  img.onload=()=>{if(done)return;done=true;clearTimeout(t);res.innerHTML='';res.append(img)};
+  img.onerror=()=>{if(done)return;done=true;clearTimeout(t);next()};
+  img.src=url;
+ };
+ next();
 }
 $('gen').onclick=()=>gen(false);
 $('re').onclick=()=>gen(true);
 $('dl').onclick=()=>{const i=$('res').querySelector('img');if(!i)return;const a=document.createElement('a');a.href=i.src;a.target='_blank';a.download='character.jpg';a.click()};
 document.querySelectorAll('select,input[type=range]').forEach(e=>e.addEventListener('input',draw));
+
+
+/* ===== 3D 마네킹 ===== */
+let T3=null;
+function init3D(){
+ if(!window.THREE)return;
+ const el=$('view3d'),R=new THREE.WebGLRenderer({antialias:true,alpha:true});
+ R.setPixelRatio(Math.min(devicePixelRatio||1,2));el.append(R.domElement);
+ el.style.display='block';$('fig').style.display='none';$('vbtn').style.display='flex';
+ const sc=new THREE.Scene(),cam=new THREE.PerspectiveCamera(30,.6,.1,50),pivot=new THREE.Group();sc.add(pivot);
+ sc.add(new THREE.HemisphereLight(0xffffff,0x8899a6,.95));
+ const d1=new THREE.DirectionalLight(0xffffff,.85);d1.position.set(2,3,4);sc.add(d1);
+ const d2=new THREE.DirectionalLight(0xbfd4ff,.35);d2.position.set(-3,1,-2);sc.add(d2);
+ T3={R,sc,cam,pivot,zoom:1,Hm:1.7,body:null};
+ const size=()=>{const w=el.clientWidth,h=el.clientHeight;if(!w||!h)return;R.setSize(w,h);cam.aspect=w/h;cam.updateProjectionMatrix()};
+ new ResizeObserver(size).observe(el);
+ let px=null;
+ el.addEventListener('pointerdown',e=>{px=e.clientX;el.setPointerCapture(e.pointerId)});
+ el.addEventListener('pointermove',e=>{if(px!==null){pivot.rotation.y+=(e.clientX-px)*.012;px=e.clientX}});
+ ['pointerup','pointercancel'].forEach(n=>el.addEventListener(n,()=>px=null));
+ el.addEventListener('wheel',e=>{e.preventDefault();T3.zoom=cl(T3.zoom*(1+e.deltaY*.001),.5,1.5)},{passive:false});
+ $('vbtn').onclick=e=>{const b=e.target.closest('button');if(!b)return;
+  if(b.dataset.a!==undefined)pivot.rotation.y=+b.dataset.a;
+  if(b.dataset.z!==undefined)T3.zoom=cl(T3.zoom+ +b.dataset.z,.5,1.5)};
+ (function loop(){const d=T3.Hm*2.25*T3.zoom;cam.position.set(0,T3.Hm*.5,d);cam.lookAt(0,T3.Hm*.5,0);R.render(sc,cam);requestAnimationFrame(loop)})();
+}
+function update3D(P){
+ if(!T3)return;
+ const {H,top,r,rx,ry,hy,sw,ww,hw,ys,yw,yh,yc,ya,yk,hem,lx,tw,kw,aw,armW,legW,sk,hc,hs,f,v}=P;
+ const Hm=v.h/100,k=Hm/H,Y=y=>(410-y)*k;T3.Hm=Hm;
+ if(T3.body){T3.pivot.remove(T3.body);T3.body.traverse(o=>o.geometry&&o.geometry.dispose())}
+ const B=new THREE.Group();T3.body=B;T3.pivot.add(B);
+ const M=(c,g=.7)=>new THREE.MeshStandardMaterial({color:c,roughness:g,side:THREE.DoubleSide});
+ const skin=M(sk,.7),tank=M('#3b4d58',.85),shorts=M('#2a3b46',.85),hair=M(hc,.55),dark=M('#1c1612',.4),nose=M(new THREE.Color(sk).multiplyScalar(.86),.7);
+ const spl=(c,n=48)=>new THREE.SplineCurve(c.map(p=>new THREE.Vector2(p[0]*k,Y(p[1])))).getPoints(n).map(p=>[p.x,p.y]);
+ const lathe=(pts,mat,sc=1)=>{const m=new THREE.Mesh(new THREE.LatheGeometry(pts.map(p=>new THREE.Vector2(Math.max(p[0]*sc,.001),p[1])),40),mat);return m};
+ const add=(m,x,y,z,sx=1,sy=1,sz=1,p=B)=>{m.position.set(x,y,z);m.scale.set(sx,sy,sz);p.add(m);return m};
+ const ball=(mat)=>new THREE.Mesh(new THREE.SphereGeometry(1,28,18),mat);
+ // torso + tank + shorts waist
+ const zt=.6+.12*f, G=new THREE.Group();G.scale.z=zt;B.add(G);
+ const tp=spl([[hw*.84,yc-H*.01],[hw,yh],[ww+(hw-ww)*.35,(yh+yw)/2],[ww,yw],[ww+(sw-ww)*.6,(yw+ys)/2],[sw*.93,ys+H*.03],[sw*.7,ys+H*.005],[r*.5,ys-H*.015]],64);
+ G.add(lathe(tp,skin));
+ G.add(lathe(tp.filter(p=>p[1]>=Y(yw+H*.075)),tank,1.035));
+ G.add(lathe(tp.filter(p=>p[1]<=Y(yh-H*.03)),shorts,1.035));
+ // legs
+ const lp=spl([[aw/2*.95,ya-8],[aw/2*1.15,ya-H*.12],[kw/2*1.1,yk+H*.1],[kw/2,yk],[tw/2*.9,yh+H*.12],[tw/2,yh-H*.01],[tw/2*.8,yh-H*.04]],56);
+ [-1,1].forEach(s=>{const x=s*lx*k;
+  const g=new THREE.Group();g.position.x=x;g.scale.z=1.04;B.add(g);
+  g.add(lathe(lp,skin));g.add(lathe(lp.filter(p=>p[1]>=Y(hem)),shorts,1.07));
+  add(ball(skin),x+s*.004,Hm*.02,Hm*.038,aw*k*.62,Hm*.02,Hm*.07);
+ });
+ // arms
+ const ap=[[armW*.65/2*.95,ys+H*.3],[armW*1.1/4+armW*.65/4,ys+H*.15],[armW*1.1/2,ys+H*.02],[armW*1.1/2*.9,ys-H*.005]];
+ [-1,1].forEach(s=>{const g=new THREE.Group();g.position.set(s*(sw-armW*.1)*k,Y(ys),0);g.rotation.z=s*.07;B.add(g);
+  const pts=new THREE.SplineCurve(ap.map(p=>new THREE.Vector2(p[0]*k,Y(p[1])-Y(ys)))).getPoints(30).map(p=>[p.x,p.y]);
+  g.add(lathe(pts,skin));
+  add(ball(skin),0,Y(ys+H*.3)-Y(ys)-armW*k*.4,0,armW*k*.34,armW*k*.62,armW*k*.3,g);
+ });
+ // neck, head
+ const nh=Y(top+ry*1.55)-Y(ys-H*.015),neck=new THREE.Mesh(new THREE.CylinderGeometry(r*.4*k,r*.46*k,nh,20),skin);add(neck,0,Y(ys-H*.015)+nh/2,0);
+ const hz=ry*k*.92,hyM=Y(hy);
+ add(ball(skin),0,hyM,0,rx*k,ry*k,hz);
+ [-1,1].forEach(s=>add(ball(skin),s*rx*k*.98,hyM-ry*k*.05,0,rx*k*.12,ry*k*.2,ry*k*.12));
+ const zA=(a,b)=>hz*Math.sqrt(Math.max(.05,1-a*a-b*b));
+ [-1,1].forEach(s=>{add(ball(dark),s*rx*k*.4,Y(hy+ry*.06),zA(.4,.06)-.001,k*2.3,k*1.6,k*1);
+  add(new THREE.Mesh(new THREE.BoxGeometry(1,1,1),hair),s*rx*k*.4,Y(hy-ry*.16),zA(.4,-.16),rx*k*.38,k*1.2,k*1)});
+ add(ball(nose),0,Y(hy+ry*.3),zA(0,.3)+.001,ry*k*.1,ry*k*.16,ry*k*.14);
+ add(new THREE.Mesh(new THREE.BoxGeometry(1,1,1),M('#9a5550',.5)),0,Y(hy+ry*.62),zA(0,.62),rx*k*.5,k*1.3,k*1);
+ // hair
+ if(hs!='bald'){
+  const cap=new THREE.Mesh(new THREE.SphereGeometry(1,32,20,0,Math.PI*2,0,Math.PI*.56),hair);
+  add(cap,0,hyM,-ry*k*.02,rx*k*1.07,ry*k*1.07,hz*1.1);cap.rotation.x=-.45;
+  const E=(y,z,sx,sy,sz)=>add(ball(hair),0,Y(hy+ry*y),-ry*k*z,rx*k*sx,ry*k*sy,ry*k*sz);
+  if(hs=='long')E(1.35,.5,1.02,2.6,.78);
+  if(hs=='medium')E(.8,.4,1.02,1.7,.78);
+  if(hs=='bob')E(.5,.25,1.08,1.2,.92);
+  if(hs=='ponytail')E(.9,1.15,.35,1.5,.35);
+  if(hs=='curly')for(let i=0;i<9;i++){const a=i/9*Math.PI*2;add(ball(hair),Math.cos(a)*rx*k*.95,hyM+ry*k*(.15+.35*Math.sin(i*2.1)),Math.sin(a)*hz*.9-ry*k*.15,rx*k*.38,rx*k*.38,rx*k*.38)}
+ }
+ // ground shadow
+ const sh=new THREE.Mesh(new THREE.CircleGeometry(Hm*.22,32),new THREE.MeshBasicMaterial({color:0,transparent:true,opacity:.14}));
+ sh.rotation.x=-Math.PI/2;sh.position.y=.001;B.add(sh);
+}
 
 /* ===== 의류 브랜드 API 연동 지점 =====
    1) fetchOutfits()에서 브랜드 API를 호출해 상품 목록을 받아 렌더링
@@ -196,7 +322,7 @@ document.querySelectorAll('select,input[type=range]').forEach(e=>e.addEventListe
    예) window.currentOutfit = 'a navy slim-fit wool coat over a white shirt and gray trousers';
 */
 async function fetchOutfits(){ /* TODO: fetch('https://브랜드-API/products') */ }
-draw();
+init3D();draw();
 </script>
 </body>
 </html>
